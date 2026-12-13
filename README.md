@@ -1,0 +1,1 @@
+# AWS-pj-thumbnail-watermark-nhom16
