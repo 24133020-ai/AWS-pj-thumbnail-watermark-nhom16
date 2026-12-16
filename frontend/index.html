@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f6f8" />
+    <title>Ảnh Lab — Image Studio</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Ảnh Lab trang chủ"
+          ><span class="brand-mark">a.</span
+          ><span>anh<span class="brand-light">lab</span></span></a
+        >
+        <div class="workspace-label">WORKSPACE</div>
+        <button class="workspace">
+          <span class="workspace-icon">✦</span
+          ><span><b>Nhóm 16</b><small>Image processing</small></span
+          ><span class="chevron">⌄</span>
+        </button>
+        <div class="nav-label">KHÔNG GIAN LÀM VIỆC</div>
+        <nav class="nav">
+          <a class="nav-item active" href="#gallery"
+            ><span>▦</span> Thư viện ảnh <kbd>G</kbd></a
+          >
+          <a class="nav-item" href="#upload"
+            ><span>↥</span> Tải ảnh lên <kbd>U</kbd></a
+          >
+        </nav>
+        <div
+          class="vietnam-sidebar-art"
+          role="img"
+          aria-label="Người Việt mặc áo dài đội nón lá, cờ đỏ sao vàng và cảnh núi ruộng bậc thang"
+        ></div>
+        <div class="sidebar-bottom">
+          <div class="storage-head">
+            <span>Lưu trữ</span><span>2.4 / 10 GB</span>
+          </div>
+          <div class="storage-track"><i></i></div>
+          <small>Gói miễn phí · làm mới hàng tháng</small>
+          <div class="profile">
+            <div class="avatar">A</div>
+            <div><b>Demo</b><small>Upload &amp; Gallery</small></div>
+            <span class="dots">···</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content" id="gallery">
+        <header class="topbar">
+          <div class="breadcrumbs">
+            Nhóm 16 <span>/</span> <b>Thư viện ảnh</b>
+          </div>
+          <div
+            class="vietnam-scenes"
+            role="img"
+            aria-label="Nón lá, ruộng bậc thang và núi Việt Nam"
+          ></div>
+          <div class="top-actions">
+            <span class="connection"
+              ><i></i><span id="connection-label">Chế độ demo</span></span
+            ><button class="icon-button" aria-label="Thông báo">♧</button>
+            <div class="avatar small">A</div>
+          </div>
+        </header>
+        <section class="page-heading">
+          <div>
+            <div class="eyebrow">IMAGE WORKSPACE <span>·</span> 01</div>
+            <h1>Thư viện ảnh</h1>
+            <p class="subtitle">
+              Tải lên, tối ưu và quản lý hình ảnh trong một nơi.
+            </p>
+          </div>
+          <button class="button primary" id="top-upload">
+            <span>＋</span> Tải ảnh lên
+          </button>
+        </section>
+
+        <section
+          class="upload-panel"
+          id="upload"
+          aria-label="Khu vực tải ảnh lên"
+        >
+          <input
+            id="file-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            hidden
+          />
+          <div class="upload-icon">↥</div>
+          <div class="upload-copy">
+            <h2>Kéo ảnh vào đây để bắt đầu</h2>
+            <p>
+              hoặc
+              <button class="text-button" id="browse">chọn từ thiết bị</button>
+            </p>
+            <small
+              >JPG, PNG hoặc WebP <span>·</span> Tối đa 10 MB mỗi ảnh</small
+            >
+          </div>
+          <div class="upload-side">
+            <span class="upload-side-icon">✧</span><b>Tự động tối ưu</b
+            ><span>3 kích thước · WebP</span>
+          </div>
+        </section>
+        <section class="queue" id="queue" hidden>
+          <div class="queue-heading">
+            <b>Đang tải lên</b
+            ><button class="text-button" id="clear-queue">Ẩn</button>
+          </div>
+          <div id="queue-list"></div>
+        </section>
+
+        <section class="library-heading">
+          <div>
+            <h2>Ảnh gần đây <span class="count" id="image-count">0</span></h2>
+            <p>Ảnh của bạn, được xử lý tự động.</p>
+          </div>
+          <div class="library-tools">
+            <label class="search-box"
+              ><span>⌕</span
+              ><input
+                id="search"
+                type="search"
+                placeholder="Tìm ảnh..."
+                aria-label="Tìm ảnh" /></label
+            ><select id="status-filter" aria-label="Lọc theo trạng thái">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="COMPLETED">Hoàn tất</option>
+              <option value="PROCESSING">Đang xử lý</option>
+              <option value="PENDING">Đang chờ</option>
+              <option value="FAILED">Thất bại</option></select
+            ><button class="view-toggle" aria-label="Dạng lưới">▦</button>
+          </div>
+        </section>
+        <section class="gallery" id="gallery-grid" aria-live="polite"></section>
+        <footer class="footer">
+          <span>Ảnh Lab <span>·</span> Image processing workspace</span
+          ><span>Được xây dựng cho Nhóm 16 <b>↗</b></span>
+        </footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="preview-dialog" class="preview-dialog">
+      <button class="dialog-close" id="close-preview" aria-label="Đóng">
+        ×</button
+      ><img id="preview-image" alt="Ảnh xem trước" />
+      <div class="preview-caption" id="preview-caption"></div>
+    </dialog>
+  </body>
+</html>
