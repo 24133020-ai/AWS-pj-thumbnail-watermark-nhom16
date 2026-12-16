@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Id": "S3ToSQSPolicy",
+  "Statement": [
+    {
+      "Sid": "AllowS3SendMessage",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "s3.amazonaws.com"
+      },
+      "Action": "sqs:SendMessage",
+      "Resource": "arn:aws:sqs:us-east-1:137227296162:ImageProcessQueue",
+      "Condition": {
+        "ArnLike": {
+          "aws:SourceArn": "arn:aws:s3:::img-proc-source-nhom16-2026"
+        }
+      }
+    }
+  ]
+}
