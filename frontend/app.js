@@ -38,8 +38,10 @@
     hdUrl: svgArt(i),
     _demo: true,
   }));
-  let items = [...mockItems];
+  let items = config.USE_MOCK ? [...mockItems] : [];
   let toastTimer;
+  let pollTimer = null;
+  let pollInFlight = false;
   const $ = (selector) => document.querySelector(selector);
   const gallery = $("#gallery-grid");
   const formatBytes = (bytes = 0) =>
@@ -97,14 +99,15 @@
     gallery.innerHTML = visible
       .map((item) => {
         const [statusText, statusClass] = statusView(item.status);
-        const savings = item.originalSize
+        const current = item._size || "medium";
+        const variantSize = item[`${current}Size`] || item.hdSize;
+        const savings = item.originalSize && variantSize
           ? Math.max(
               0,
-              (1 - (item.hdSize || item.originalSize) / item.originalSize) *
+              (1 - variantSize / item.originalSize) *
                 100,
             ).toFixed(1)
           : "—";
-        const current = item._size || "medium";
         const url =
           item[`${current}Url`] ||
           item.thumbUrl ||
@@ -114,9 +117,7 @@
         const image = url
           ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(item.fileName)}" loading="lazy">`
           : `<div class="photo-placeholder">◌</div>`;
-        const menu = item._local
-          ? ""
-          : `<button class="photo-menu" data-action="preview" data-id="${escapeHtml(item.imageId)}" aria-label="Xem ảnh lớn">↗</button>`;
+        const menu = `<button class="photo-menu" data-action="preview" data-id="${escapeHtml(item.imageId)}" aria-label="Xem ảnh lớn">↗</button>`;
         const tabs = ["thumb", "medium", "hd"]
           .map(
             (size) =>
@@ -124,35 +125,76 @@
           )
           .join("");
         const done = item.status === "COMPLETED";
-        return `<article class="photo-card"><div class="photo-art" style="background:${item._local ? "#edf0ed" : mockPalette[Math.abs((item.imageId || "").length) % mockPalette.length][0]}">${image}<span class="photo-badge ${statusClass}">${statusText}</span>${menu}</div><div class="card-body"><div class="card-title-row"><span class="card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span><span class="card-date">${dateLabel(item.createdAt)}</span></div><div class="variant-tabs">${tabs}</div><div class="stats"><span>Gốc <b>${formatBytes(item.originalSize)}</b></span><span>WebP <b>${done ? formatBytes(item[`${current}Size`] || item.hdSize) : "—"}</b></span><span class="saving">${done ? `−${savings}%` : ""}</span></div></div></article>`;
+        const elapsed = item.processingTimeMs ?? (item._startedAt && done ? Date.now() - item._startedAt : null);
+        const download = done && url ? `<a class="photo-download" href="${escapeHtml(url)}" download="${escapeHtml(item.fileName.replace(/\.[^.]+$/, ""))}-${current}.webp" aria-label="Tải ảnh ${current} về">↓</a>` : "";
+        return `<article class="photo-card"><div class="photo-art" style="background:${item._local ? "#edf0ed" : mockPalette[Math.abs((item.imageId || "").length) % mockPalette.length][0]}">${image}<span class="photo-badge ${statusClass}">${statusText}</span>${menu}${download}</div><div class="card-body"><div class="card-title-row"><span class="card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span><span class="card-date">${dateLabel(item.createdAt)}</span></div><div class="variant-tabs">${tabs}</div><div class="stats"><span>Gốc <b>${formatBytes(item.originalSize)}</b></span><span>WebP <b>${done ? formatBytes(variantSize) : "—"}</b></span><span class="saving">${done ? `−${savings}%` : ""}</span></div><div class="processing-time">Thời gian xử lý <b>${done && elapsed != null ? `${Number(elapsed).toLocaleString("vi-VN")} ms` : "—"}</b></div></div></article>`;
       })
       .join("");
   }
   async function api(path, options = {}) {
-    const base = config.API_BASE_URL.replace(/\/$/, "");
-    const response = await fetch(`${base}${path}`, options);
-    if (!response.ok) throw new Error(`API trả về ${response.status}`);
-    return response.status === 204 ? null : response.json();
+    const base = (config.API_BASE_URL || "").trim().replace(/\/$/, "");
+    if (!base) throw new Error("Chưa cấu hình API_BASE_URL trong config.js");
+    let response;
+    try {
+      response = await fetch(`${base}${path}`, options);
+    } catch (error) {
+      throw new Error(`Không kết nối được API (${error.message}). Kiểm tra URL và CORS.`);
+    }
+    if (response.status === 204) return null;
+    const text = await response.text();
+    let data;
+    try { data = text ? JSON.parse(text) : {}; }
+    catch { throw new Error(`API trả dữ liệu không phải JSON (HTTP ${response.status})`); }
+    if (!response.ok) throw new Error(data.error || data.message || `API trả về ${response.status}`);
+    return data;
   }
   async function loadImages() {
     if (config.USE_MOCK) {
       render();
       return;
     }
+    if (pollInFlight) return;
+    pollInFlight = true;
     try {
       const data = await api("/images");
-      items = (data.items || []).map((item) => ({
+      if (!Array.isArray(data.items)) throw new Error("GET /images cần trả { items: [...] }");
+      const serverItems = data.items.map((item) => ({
         ...item,
         createdAt: item.createdAt || new Date().toISOString(),
       }));
+      const byId = new Map(serverItems.map((item) => [item.imageId, item]));
+      items = items.map((item) => byId.get(item.imageId) || item);
+      const knownIds = new Set(items.map((item) => item.imageId));
+      items = [...items, ...serverItems.filter((item) => !knownIds.has(item.imageId))];
       render();
       const busy = items.some((item) =>
-        ["PENDING", "PROCESSING"].includes(item.status),
+        !item._local && ["PENDING", "PROCESSING"].includes(item.status),
       );
-      if (busy) setTimeout(loadImages, config.POLL_INTERVAL_MS || 2000);
+      if (busy) schedulePoll();
+      else { clearTimeout(pollTimer); pollTimer = null; }
     } catch (error) {
       showToast(`Không tải được thư viện: ${error.message}`);
-    }
+      schedulePoll();
+    } finally { pollInFlight = false; }
+  }
+  function schedulePoll() {
+    if (config.USE_MOCK || pollTimer) return;
+    pollTimer = setTimeout(() => { pollTimer = null; loadImages(); }, Math.max(1000, Number(config.POLL_INTERVAL_MS) || 2000));
+  }
+  function putFileWithProgress(url, file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("PUT", url);
+      request.setRequestHeader("Content-Type", file.type);
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+      };
+      request.onload = () => request.status >= 200 && request.status < 300
+        ? resolve() : reject(new Error(`S3 trả về ${request.status}; kiểm tra CORS và URL tải lên`));
+      request.onerror = () => reject(new Error("Không tải được lên S3; kiểm tra CORS của bucket"));
+      request.onabort = () => reject(new Error("Tải ảnh đã bị hủy"));
+      request.send(file);
+    });
   }
   function queueRow(name, progress, message) {
     const row = document.createElement("div");
@@ -182,6 +224,7 @@
       mediumUrl: localUrl,
       hdUrl: localUrl,
       _local: true,
+      _startedAt: Date.now(),
       _size: "medium",
     };
     items.unshift(item);
@@ -197,7 +240,7 @@
     };
     try {
       if (!config.USE_MOCK) {
-        const { uploadUrl, imageId, originalKey } = await api("/upload-url", {
+        const response = await api("/upload-url", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -206,14 +249,10 @@
             fileSize: file.size,
           }),
         });
-        updateRow(35, "Đang tải lên");
-        const put = await fetch(uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": file.type },
-          body: file,
-        });
-        if (!put.ok)
-          throw new Error(`S3 trả về ${put.status}; kiểm tra CORS trên bucket`);
+        const { uploadUrl, imageId, originalKey } = response;
+        if (!uploadUrl || !imageId) throw new Error("POST /upload-url thiếu uploadUrl hoặc imageId");
+        updateRow(5, "Đang tải lên S3");
+        await putFileWithProgress(uploadUrl, file, (percent) => updateRow(5 + Math.round(percent * .9), `Đang tải lên ${percent}%`));
         item.imageId = imageId;
         item.originalKey = originalKey;
         item._local = false;
@@ -229,6 +268,7 @@
             item.thumbSize = Math.round(file.size * 0.08);
             item.mediumSize = Math.round(file.size * 0.27);
             item.hdSize = Math.round(file.size * 0.58);
+            item.processingTimeMs = Math.round(Date.now() - item._startedAt);
             render();
             updateRow(100, "Hoàn tất");
           },
@@ -236,6 +276,7 @@
         );
       } else {
         updateRow(100, "Đang xử lý ảnh");
+        schedulePoll();
         loadImages();
       }
     } catch (error) {
