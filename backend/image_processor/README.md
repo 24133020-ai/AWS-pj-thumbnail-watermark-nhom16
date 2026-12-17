@@ -31,3 +31,16 @@ The worker updates existing `ImagesMetadata` items only. It does not create a
 metadata row when the `imageId` is missing, and it re-raises processing errors
 after recording `FAILED` so SQS can retry and eventually move poison messages
 to the DLQ.
+
+## Local smoke test
+
+From the repository root, run:
+
+```bash
+python backend/image_processor/test_local.py
+```
+
+The script generates landscape and portrait JPEGs, a transparent PNG, and a
+random 4K PNG larger than 5 MB. It checks the three output widths, aspect
+ratio, watermark composition, WebP encoding, and the corrupt-image SQS failure
+path. AWS calls are replaced with local mocks.
