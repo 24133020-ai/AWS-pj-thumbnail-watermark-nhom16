@@ -1,4 +1,4 @@
-// Switch USE_MOCK off after the backend API is deployed.
+// Paste the API Gateway Invoke URL here after deployment, then set USE_MOCK to false.
 window.APP_CONFIG = {
   API_BASE_URL: "",
   USE_MOCK: true,

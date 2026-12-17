@@ -715,6 +715,29 @@ h1 {
   font-size: 11px;
   color: #59615b;
 }
+.photo-download {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffffff0;
+  color: #273a31;
+  text-decoration: none;
+  font-size: 20px;
+  box-shadow: 0 2px 8px #0002;
+}
+.processing-time {
+  margin-top: 9px;
+  color: #737a74;
+  font-size: 11px;
+}
+.processing-time b {
+  color: #34463c;
+}
 @media (max-width: 1050px) {
   .main-content {
     padding: 0 30px;
