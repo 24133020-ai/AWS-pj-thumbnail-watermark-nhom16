@@ -146,6 +146,33 @@ def _check_corrupt_file() -> None:
     print("PASS corrupt image: status FAILED and SQS message returned for retry")
 
 
+def _check_s3_sqs_parsing() -> None:
+    s3_event = {
+        "Records": [
+            {
+                "eventSource": "aws:s3",
+                "s3": {
+                    "bucket": {"name": "source-bucket"},
+                    "object": {"key": "uploads%2Fimg-a%2Bname.jpg"},
+                },
+            }
+        ]
+    }
+    direct_jobs = processor.parse_sqs_s3_event(s3_event)
+    assert direct_jobs == [
+        {"key": "uploads/img-a+name.jpg", "bucket": "source-bucket"}
+    ], direct_jobs
+
+    sqs_event = {
+        "Records": [
+            {"eventSource": "aws:sqs", "body": json.dumps(s3_event)}
+        ]
+    }
+    wrapped_jobs = processor.parse_sqs_s3_event(sqs_event)
+    assert wrapped_jobs == direct_jobs, wrapped_jobs
+    print("PASS direct S3 and SQS-wrapped S3 events, including URL-decoded key")
+
+
 class _FakeDynamoProxy:
     def __init__(self, table):
         self.table = table
@@ -161,6 +188,7 @@ def main() -> None:
     samples = _make_samples()
     for name, (image_bytes, input_size) in samples.items():
         _check_valid_image(name, image_bytes, input_size)
+    _check_s3_sqs_parsing()
     _check_corrupt_file()
     print("All local image-processor checks passed. No AWS resources were used.")
 

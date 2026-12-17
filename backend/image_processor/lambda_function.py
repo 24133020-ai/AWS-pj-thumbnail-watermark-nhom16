@@ -94,7 +94,9 @@ def _decode_s3_key(key: str) -> str:
     return unquote_plus(key)
 
 
-def _jobs_from_payload(payload: dict[str, Any], event_bucket: str | None = None) -> list[dict[str, str]]:
+def parse_sqs_s3_event(
+    payload: dict[str, Any], event_bucket: str | None = None
+) -> list[dict[str, str]]:
     """Extract image jobs from an S3 event or the team's custom SQS payload."""
     jobs: list[dict[str, str]] = []
     records = payload.get("Records")
@@ -109,7 +111,7 @@ def _jobs_from_payload(payload: dict[str, Any], event_bucket: str | None = None)
                     body = nested_body if isinstance(nested_body, dict) else json.loads(nested_body)
                 except (json.JSONDecodeError, TypeError) as exc:
                     raise ValueError("SQS message body must contain valid JSON") from exc
-                jobs.extend(_jobs_from_payload(body, event_bucket))
+                jobs.extend(parse_sqs_s3_event(body, event_bucket))
                 continue
 
             s3_info = record.get("s3") or {}
@@ -230,7 +232,7 @@ def _process_job(job: dict[str, str]) -> dict[str, Any]:
 
 
 def _process_payload(payload: dict[str, Any], event_bucket: str | None = None) -> list[dict[str, Any]]:
-    jobs = _jobs_from_payload(payload, event_bucket)
+    jobs = parse_sqs_s3_event(payload, event_bucket)
     if not jobs:
         raise ValueError("Event did not contain an S3 record or originalKey")
     return [_process_job(job) for job in jobs]
