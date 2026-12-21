@@ -1,14 +1,20 @@
-# Frontend TV5 — Ảnh Lab
+# Frontend — Ảnh Lab
 
-Giao diện HTML/CSS/JavaScript thuần cho phần upload và gallery của đồ án Nhóm 16.
+Giao diện HTML/CSS/JavaScript thuần cho tải ảnh và xem gallery. Không cần npm, bước build hay thư viện ngoài.
 
-## Chạy thử
+## Chạy demo giả lập
 
-Mở `index.html` trên trình duyệt. Ứng dụng chạy ở chế độ demo mặc định, dùng dữ liệu minh họa và cho phép kéo thả ảnh JPG, PNG hoặc WebP (tối đa 10 MB mỗi ảnh). Không cần cài package hay build.
+Mở `index.html` bằng Chrome/Edge hoặc chạy server tĩnh từ thư mục frontend:
 
-## Nối API của nhóm
+```bash
+python -m http.server 8000
+```
 
-Trong `config.js`, đặt:
+Mở <http://localhost:8000>. `config.js` mặc định đặt `USE_MOCK: true`, nên trang dùng sáu ảnh minh họa; khi chọn ảnh, giao diện mô phỏng tiến trình xử lý tại trình duyệt. Ảnh được chọn không gửi lên AWS trong chế độ này.
+
+## Chạy với API thật
+
+Sau khi TV2 cung cấp API Gateway Invoke URL và backend đã triển khai, sửa `config.js`:
 
 ```js
 window.APP_CONFIG = {
@@ -18,14 +24,34 @@ window.APP_CONFIG = {
 };
 ```
 
-Frontend gọi `POST /upload-url` với `{ fileName, contentType, fileSize }`, sau đó `PUT` file trực tiếp tới `uploadUrl` với header `Content-Type` đúng MIME type. Gallery đọc `GET /images` và polling mỗi 2 giây khi còn ảnh `PENDING` hoặc `PROCESSING`.
+Không thêm dấu `/` cuối URL. Frontend dùng luồng:
 
-`GET /images` cần trả `{ items: [...] }` theo hợp đồng nhóm, gồm `imageId`, `fileName`, `status`, `originalSize`, `thumbSize`, `mediumSize`, `hdSize`, `thumbUrl`, `mediumUrl`, `hdUrl` và `createdAt` (các trường thống kê có thể chưa có khi đang xử lý). API Gateway cần bật CORS; Source S3 bucket cũng cần cho phép PUT từ origin đang chạy giao diện.
+1. `POST /upload-url` với `{ fileName, contentType, fileSize }`.
+2. Nhận `imageId`, `originalKey`, `uploadUrl`, rồi PUT ảnh thẳng lên S3 với `Content-Type` trùng MIME type.
+3. Gọi `GET /images`; polling mỗi 2 giây khi có ảnh `PENDING` hoặc `PROCESSING`.
+4. Khi `COMPLETED`, hiện thumb/medium/HD, dung lượng WebP, phần trăm tiết kiệm và thời gian xử lý.
 
-## Chức năng hiện có
+API `GET /images` trả `{ "items": [...] }`. Mỗi item cần có `imageId`, `fileName`, `status`, `originalSize`, `createdAt`; item hoàn tất còn có `thumbUrl`, `mediumUrl`, `hdUrl`, `thumbSize`, `mediumSize`, `hdSize`, `processingTimeMs`. Trường kết quả có thể chưa có khi ảnh đang xử lý.
 
-- Chọn nhiều ảnh hoặc kéo thả; kiểm tra định dạng và giới hạn 10 MB.
-- Danh sách upload và trạng thái `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`.
-- Gallery có tìm kiếm, lọc trạng thái, chọn ảnh nhỏ/vừa/HD, xem trước và so sánh dung lượng.
-- Giao diện responsive cho màn hình laptop và điện thoại.
-- Tất cả dữ liệu minh họa được tạo ở trình duyệt; ảnh người dùng chọn không tải lên đâu khi `USE_MOCK: true`.
+## Tính năng giao diện
+
+- Chọn nhiều ảnh hoặc kéo thả; chỉ nhận JPG/JPEG, PNG, WebP, tối đa 10 MB mỗi ảnh.
+- Thanh tiến trình theo file và trạng thái `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`.
+- Tìm kiếm, lọc trạng thái, chuyển thumb/medium/HD, xem ảnh lớn và tải kết quả.
+- Hiển thị dung lượng gốc/WebP và phần trăm tiết kiệm theo biến thể đang chọn.
+- Bố cục thích ứng laptop và điện thoại.
+
+## Nếu upload thật bị lỗi
+
+- API Gateway cần bật CORS cho origin frontend và cho `POST`, `GET`, `OPTIONS` cùng header `Content-Type`.
+- S3 Source bucket cần CORS cho `PUT` từ origin frontend và header cần thiết.
+- URL output trong gallery là pre-signed GET URL theo phương án nhóm dùng khi CloudFront không khả dụng.
+- Mở DevTools (`F12`) → **Console** và **Network** để xem request nào lỗi. `config.js` không được để API URL trống khi `USE_MOCK: false`.
+
+## File chính
+
+- `index.html`: cấu trúc trang và các vùng upload/gallery.
+- `style.css`: giao diện responsive.
+- `app.js`: mock, kiểm tra file, upload API/S3, polling và render.
+- `config.js`: API URL và công tắc mock.
+- `HUONG_DAN_TV5.md`: ghi chú trình bày và minh chứng của TV5.

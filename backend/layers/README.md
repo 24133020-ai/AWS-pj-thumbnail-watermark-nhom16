@@ -1,25 +1,20 @@
-# Pillow Lambda Layer ZIP
+# Pillow Lambda Layer
 
-`processImage` imports Pillow (`PIL`) to read, resize, watermark, and encode
-images. The ready-to-upload layer is `pillow-layer.zip` in this folder.
+`processImage` dùng Pillow (`PIL`) để đọc, resize, gắn watermark và mã hóa ảnh. File layer đã đóng gói sẵn để tải lên AWS là `pillow-layer.zip` trong thư mục này.
 
-## Build target
+## Thông số gói
 
-- Runtime: Python 3.12
-- Architecture: x86_64
-- Pillow: 13.0.0
-- Wheel platform: `manylinux_2_27_x86_64`
-- ZIP package root: `python/PIL/`
+- Runtime: Python 3.12.
+- Kiến trúc: x86_64.
+- Pillow: 13.0.0.
+- Wheel Linux: `manylinux_2_27_x86_64`.
+- Thư mục package ở gốc ZIP: `python/PIL/`.
 
-The wheel is the CPython 3.12 Linux x86_64 build from PyPI. AWS Lambda Python
-3.12 runs on Amazon Linux 2023, so this Linux wheel is compatible with the
-Lambda runtime. See [AWS Python package guidance](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html)
-and the [Pillow 13.0.0 wheel list on PyPI](https://pypi.org/project/pillow/13.0.0/).
+Đây là wheel CPython 3.12 Linux x86_64 tải từ PyPI. Python 3.12 Lambda chạy trên Amazon Linux 2023. Xem [hướng dẫn đóng gói Python của AWS](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html) và [danh sách wheel Pillow 13.0.0 trên PyPI](https://pypi.org/project/pillow/13.0.0/).
 
-## Rebuild on Windows
+## Tạo lại trên Windows
 
-Run these commands from `backend/layers` in PowerShell. They install the Linux
-wheel into `build/python`, then make a ZIP whose top-level folder is `python/`:
+Chạy PowerShell từ thư mục `backend/layers`. Lệnh cài đúng wheel Linux vào `build/python`, rồi tạo ZIP với `python/` ở cấp gốc:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path build\python | Out-Null
@@ -37,14 +32,11 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 )
 ```
 
-## Publish and attach the layer
+## Tạo và gắn layer trên AWS
 
-1. In AWS Lambda, open **Layers** and choose **Create layer**.
-2. Name it `PillowLayer`; upload `pillow-layer.zip`.
-3. Select compatible runtime **Python 3.12** and architecture **x86_64**, then
-   create the layer.
-4. Open `processImage`, choose **Add a layer → Custom layers**, select
-   `PillowLayer` and its version, then add it.
+1. Trong AWS Lambda, mở **Layers** rồi chọn **Create layer**.
+2. Đặt tên `PillowLayer` và tải `pillow-layer.zip` lên.
+3. Chọn runtime tương thích **Python 3.12** và kiến trúc **x86_64**, rồi tạo layer.
+4. Mở hàm `processImage` → **Add a layer → Custom layers**, chọn `PillowLayer` cùng version vừa tạo rồi thêm vào.
 
-Deploy the function and layer in `us-east-1`. Keep the group's existing
-execution role `LabRole`; a layer does not require a new IAM role.
+Tạo layer và Lambda trong `us-east-1`. Dùng execution role `LabRole` có sẵn theo quy định nhóm; Layer không cần IAM role mới.

@@ -1,46 +1,29 @@
-# Image processor Lambda
+# Lambda xử lý ảnh
 
-`lambda_function.py` implements the `processImage` worker. It supports direct
-S3 notifications, S3 notifications wrapped in SQS, and the custom SQS body
-containing `imageId` and `originalKey`.
+`lambda_function.py` triển khai worker `processImage`. Hàm nhận S3 event trực tiếp, S3 event bọc trong SQS và payload SQS tùy chỉnh có `imageId` cùng `originalKey`.
 
-## Package files
+## Thành phần
 
-- `lambda_function.py`
-- `watermark.png` (the group's transparent PNG logo; not yet present in this
-  repository)
-- Pillow Lambda Layer compatible with the selected Python runtime
+- `lambda_function.py`: đọc ảnh gốc, áp EXIF, resize, watermark, mã hóa WebP và cập nhật DynamoDB.
+- `watermark.png`: logo PNG trong suốt của nhóm, đặt cạnh file Lambda.
+- Pillow Layer: nằm trong [`../layers/`](../layers/README.md), phải gắn vào runtime Lambda để import `PIL`.
 
-The handler intentionally raises an error for a missing watermark rather than
-silently producing unwatermarked output. Place the supplied logo beside
-`lambda_function.py`, or set `WATERMARK_PATH` to its deployed path.
+Nếu thiếu watermark, worker báo lỗi thay vì âm thầm tạo ảnh không có logo. Có thể đổi đường dẫn bằng `WATERMARK_PATH`.
 
-## Lambda configuration
+## Cấu hình
 
-Set `SOURCE_BUCKET`, `OUTPUT_BUCKET`, and `TABLE_NAME` (defaults to
-`ImagesMetadata`). The source and output bucket defaults match the project
-plan. `WEBP_QUALITY` defaults to 82, `WATERMARK_OPACITY` to 0.5,
-`WATERMARK_WIDTH_RATIO` to 0.15, and `WATERMARK_MARGIN` to 20 pixels.
+Các biến môi trường: `SOURCE_BUCKET`, `OUTPUT_BUCKET`, `TABLE_NAME` (mặc định `ImagesMetadata`), `WEBP_QUALITY` (82), `WATERMARK_OPACITY` (0.5), `WATERMARK_WIDTH_RATIO` (0.15), `WATERMARK_MARGIN` (20 px). Tên bucket mặc định khớp kế hoạch nhóm.
 
-For an SQS trigger, enable **Report batch item failures** so a failed message is
-retried without retrying successful messages from the same batch. The assigned
-configuration uses batch size 1, visibility timeout 180 seconds, a 30 second
-Lambda timeout, and the existing `LabRole`.
+Worker chỉ cập nhật item DynamoDB đã tồn tại. Khi xử lý lỗi, hàm ghi `FAILED` và `processingError`, rồi raise lỗi để SQS retry và cuối cùng redrive vào DLQ. Với SQS trigger, bật **Report batch item failures**; kế hoạch dùng batch size 1, visibility timeout 180 giây và Lambda timeout 30 giây.
 
-The worker updates existing `ImagesMetadata` items only. It does not create a
-metadata row when the `imageId` is missing, and it re-raises processing errors
-after recording `FAILED` so SQS can retry and eventually move poison messages
-to the DLQ.
+## Kiểm thử cục bộ
 
-## Local smoke test
-
-From the repository root, run:
+Chạy từ thư mục gốc repo:
 
 ```bash
 python backend/image_processor/test_local.py
 ```
 
-The script generates landscape and portrait JPEGs, a transparent PNG, and a
-random 4K PNG larger than 5 MB. It checks the three output widths, aspect
-ratio, watermark composition, WebP encoding, and the corrupt-image SQS failure
-path. AWS calls are replaced with local mocks.
+Script tạo ảnh JPG ngang/dọc, PNG trong suốt, PNG 4K lớn hơn 5 MB và ảnh lỗi. Nó kiểm tra ba chiều rộng, giữ tỷ lệ, watermark, WebP, giải mã event S3/SQS và nhánh lỗi bằng AWS mock. Bài test không gọi AWS thật.
+
+Xem [`../../README.md`](../../README.md) để nắm luồng toàn dự án và các Lambda khác.
