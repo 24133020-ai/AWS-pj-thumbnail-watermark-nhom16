@@ -1,7 +1,9 @@
 import json
 import os
+import re
 from decimal import Decimal
-from urllib.parse import unquote
+from pathlib import Path
+from urllib.parse import quote, unquote
 
 import boto3
 from botocore.config import Config
@@ -36,16 +38,23 @@ def _response(status_code: int, body: dict) -> dict:
     }
 
 
-def _build_output_url(key: str) -> str:
+def _build_output_url(key: str, download_name: str = "") -> str:
     """Return CloudFront URL when enabled, otherwise an S3 Pre-signed GET URL."""
     if not key:
         return ""
     if USE_CLOUDFRONT and CLOUDFRONT_DOMAIN:
         domain = CLOUDFRONT_DOMAIN.removeprefix("https://").removeprefix("http://")
         return f"https://{domain}/{key.lstrip('/')}"
+    params = {"Bucket": OUTPUT_BUCKET, "Key": key}
+    if download_name:
+        ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", download_name)
+        utf8_name = quote(download_name, safe="-._")
+        params["ResponseContentDisposition"] = (
+            f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{utf8_name}'
+        )
     return s3_client.generate_presigned_url(
         ClientMethod="get_object",
-        Params={"Bucket": OUTPUT_BUCKET, "Key": key},
+        Params=params,
         ExpiresIn=PRESIGNED_GET_EXPIRES,
     )
 
@@ -96,9 +105,10 @@ def _handle_list_images(event: dict) -> dict:
     try:
         for item in items:
             if item.get("status") == "COMPLETED":
-                item["thumbUrl"] = _build_output_url(item.get("thumbKey", ""))
-                item["mediumUrl"] = _build_output_url(item.get("mediumKey", ""))
-                item["hdUrl"] = _build_output_url(item.get("hdKey", ""))
+                stem = Path(item.get("fileName") or item.get("imageId", "image")).stem or item.get("imageId", "image")
+                item["thumbUrl"] = _build_output_url(item.get("thumbKey", ""), f"{stem}-thumb.webp")
+                item["mediumUrl"] = _build_output_url(item.get("mediumKey", ""), f"{stem}-medium.webp")
+                item["hdUrl"] = _build_output_url(item.get("hdKey", ""), f"{stem}-hd.webp")
     except ClientError as exc:
         print(f"Presigned URL error in listImages: {exc}")
         return _response(500, {"error": "Failed to generate image URLs"})
