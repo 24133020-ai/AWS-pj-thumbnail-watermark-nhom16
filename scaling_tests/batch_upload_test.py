@@ -5,7 +5,7 @@ import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Khi ghép bài, thay bằng URL thật từ TV2 (hoặc đặt biến môi trường API_BASE_URL)
-API_BASE_URL = os.environ.get("API_BASE_URL", "https://YOUR_API_ID.execute-api.us-east-1.amazonaws.com")
+API_BASE_URL = os.environ.get("API_BASE_URL", "https://x71lg0no3g.execute-api.us-east-1.amazonaws.com")
 TEST_IMAGES_DIR = os.path.join(os.path.dirname(__file__), "test_images")
 
 

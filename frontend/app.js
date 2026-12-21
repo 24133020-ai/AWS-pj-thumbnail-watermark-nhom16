@@ -126,8 +126,12 @@
           .join("");
         const done = item.status === "COMPLETED";
         const elapsed = item.processingTimeMs ?? (item._startedAt && done ? Date.now() - item._startedAt : null);
+        const canDelete = !item._local || item.status === "FAILED";
+        const removeBtn = canDelete
+          ? `<button class="photo-delete" data-action="delete" data-id="${escapeHtml(item.imageId)}" aria-label="Xóa ảnh" title="Xóa ảnh">×</button>`
+          : "";
         const download = done && url ? `<a class="photo-download" href="${escapeHtml(url)}" download="${escapeHtml(item.fileName.replace(/\.[^.]+$/, ""))}-${current}.webp" aria-label="Tải ảnh ${current} về">↓</a>` : "";
-        return `<article class="photo-card"><div class="photo-art" style="background:${item._local ? "#edf0ed" : mockPalette[Math.abs((item.imageId || "").length) % mockPalette.length][0]}">${image}<span class="photo-badge ${statusClass}">${statusText}</span>${menu}${download}</div><div class="card-body"><div class="card-title-row"><span class="card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span><span class="card-date">${dateLabel(item.createdAt)}</span></div><div class="variant-tabs">${tabs}</div><div class="stats"><span>Gốc <b>${formatBytes(item.originalSize)}</b></span><span>WebP <b>${done ? formatBytes(variantSize) : "—"}</b></span><span class="saving">${done ? `−${savings}%` : ""}</span></div><div class="processing-time">Thời gian xử lý <b>${done && elapsed != null ? `${Number(elapsed).toLocaleString("vi-VN")} ms` : "—"}</b></div></div></article>`;
+        return `<article class="photo-card"><div class="photo-art" style="background:${item._local ? "#edf0ed" : mockPalette[Math.abs((item.imageId || "").length) % mockPalette.length][0]}">${image}<span class="photo-badge ${statusClass}">${statusText}</span>${removeBtn}${menu}${download}</div><div class="card-body"><div class="card-title-row"><span class="card-title" title="${escapeHtml(item.fileName)}">${escapeHtml(item.fileName)}</span><span class="card-date">${dateLabel(item.createdAt)}</span></div><div class="variant-tabs">${tabs}</div><div class="stats"><span>Gốc <b>${formatBytes(item.originalSize)}</b></span><span>WebP <b>${done ? formatBytes(variantSize) : "—"}</b></span><span class="saving">${done ? `−${savings}%` : ""}</span></div><div class="processing-time">Thời gian xử lý <b>${done && elapsed != null ? `${Number(elapsed).toLocaleString("vi-VN")} ms` : "—"}</b></div></div></article>`;
       })
       .join("");
   }
@@ -326,6 +330,26 @@
         $("#preview-caption").textContent = item.fileName;
         $("#preview-dialog").showModal();
       }
+    }
+    if (button.dataset.action === "delete") {
+      if (!confirm(`Xóa ảnh "${item.fileName}"?`)) return;
+      if (config.USE_MOCK || item._local) {
+        items = items.filter((entry) => entry.imageId !== item.imageId);
+        render();
+        showToast(`Đã xóa ${item.fileName}`);
+        return;
+      }
+      button.disabled = true;
+      api(`/images/${encodeURIComponent(item.imageId)}`, { method: "DELETE" })
+        .then(() => {
+          items = items.filter((entry) => entry.imageId !== item.imageId);
+          render();
+          showToast(`Đã xóa ${item.fileName}`);
+        })
+        .catch((error) => {
+          button.disabled = false;
+          showToast(`Không xóa được: ${error.message}`);
+        });
     }
   });
   $("#close-preview").addEventListener("click", () =>
