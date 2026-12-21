@@ -26,8 +26,8 @@ logger.setLevel(logging.INFO)
 s3_client = boto3.client("s3")
 dynamodb = boto3.resource("dynamodb")
 
-SOURCE_BUCKET = os.environ.get("SOURCE_BUCKET", "img-proc-source-nhom16-2026")
-OUTPUT_BUCKET = os.environ.get("OUTPUT_BUCKET", "img-proc-output-nhom16-2026")
+SOURCE_BUCKET = os.environ.get("SOURCE_BUCKET", "img-proc-source-nhom16-2026-v2")
+OUTPUT_BUCKET = os.environ.get("OUTPUT_BUCKET", "img-proc-output-nhom16-2026-v2")
 TABLE_NAME = os.environ.get("TABLE_NAME", "ImagesMetadata")
 WATERMARK_PATH = Path(os.environ.get("WATERMARK_PATH", Path(__file__).with_name("watermark.png")))
 WEBP_QUALITY = int(os.environ.get("WEBP_QUALITY", "82"))
@@ -85,7 +85,7 @@ def convert_to_webp(image: Image.Image, quality: int = WEBP_QUALITY) -> bytes:
     if not 1 <= quality <= 100:
         raise ValueError("WEBP_QUALITY must be between 1 and 100")
     output = io.BytesIO()
-    image.save(output, format="WEBP", quality=quality, method=6)
+    image.save(output, format="WEBP", quality=quality, method=4)
     return output.getvalue()
 
 
@@ -232,9 +232,13 @@ def _process_job(job: dict[str, str]) -> dict[str, Any]:
 
 
 def _process_payload(payload: dict[str, Any], event_bucket: str | None = None) -> list[dict[str, Any]]:
-    jobs = parse_sqs_s3_event(payload, event_bucket)
+    if payload.get("Event") == "s3:TestEvent":
+        logger.info("Ignoring s3:TestEvent notification")
+        return []
+    jobs = [job for job in parse_sqs_s3_event(payload, event_bucket) if not job["key"].endswith("/")]
     if not jobs:
-        raise ValueError("Event did not contain an S3 record or originalKey")
+        logger.info("No image object jobs found in event; skipping")
+        return []
     return [_process_job(job) for job in jobs]
 
 

@@ -23,7 +23,7 @@ Tạo/deploy theo tài khoản nhóm và xác nhận giá trị thực tế vớ
 
 - Region `us-east-1`; runtime Python 3.12.
 - `processImage`: handler `lambda_function.lambda_handler`, role hiện có `LabRole`, memory 1024 MB, timeout 30 giây; gắn Pillow Layer.
-- Environment: `SOURCE_BUCKET=img-proc-source-nhom16-2026`, `OUTPUT_BUCKET=img-proc-output-nhom16-2026`, `TABLE_NAME=ImagesMetadata`.
+- Environment: `SOURCE_BUCKET=img-proc-source-nhom16-2026-v2`, `OUTPUT_BUCKET=img-proc-output-nhom16-2026-v2`, `TABLE_NAME=ImagesMetadata`.
 - Tuỳ chỉnh worker: `WATERMARK_PATH` (mặc định cạnh file Lambda), `WEBP_QUALITY=82`, `WATERMARK_OPACITY=0.5`, `WATERMARK_WIDTH_RATIO=0.15`, `WATERMARK_MARGIN=20`.
 - `getUploadUrl` cần `SOURCE_BUCKET`; `listImages` cần `SOURCE_BUCKET`, `OUTPUT_BUCKET`, `TABLE_NAME`.
 - Bảng DynamoDB có partition key `imageId` dạng String. Worker chỉ cập nhật item đã được `getUploadUrl` tạo trước.

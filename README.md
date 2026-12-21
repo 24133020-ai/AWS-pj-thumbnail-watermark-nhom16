@@ -51,8 +51,8 @@ Bài kiểm tra tạo mẫu ngang/dọc, PNG trong suốt, PNG 4K trên 5 MB và
 ## Cấu hình AWS theo kế hoạch nhóm
 
 - Region: `us-east-1`.
-- S3 Source: `img-proc-source-nhom16-2026` (ảnh gốc trong `uploads/`).
-- S3 Output: `img-proc-output-nhom16-2026` (các bản trong `processed/{imageId}/`).
+- S3 Source: `img-proc-source-nhom16-2026-v2` (ảnh gốc trong `uploads/`).
+- S3 Output: `img-proc-output-nhom16-2026-2` (các bản trong `processed/{imageId}/`).
 - DynamoDB: `ImagesMetadata`, partition key `imageId` kiểu String.
 - Lambda: `getUploadUrl`, `listImages`, `processImage`; role hiện có `LabRole` theo quy định Learner Lab.
 - Pillow Layer: xem [`backend/layers/README.md`](backend/layers/README.md); file ZIP có sẵn trong `backend/layers/`.
