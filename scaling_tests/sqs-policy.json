@@ -9,10 +9,10 @@
         "Service": "s3.amazonaws.com"
       },
       "Action": "sqs:SendMessage",
-      "Resource": "arn:aws:sqs:us-east-1:137227296162:ImageProcessQueue",
+      "Resource": "arn:aws:sqs:us-east-1:032846962968:ImageProcessQueue",
       "Condition": {
         "ArnLike": {
-          "aws:SourceArn": "arn:aws:s3:::img-proc-source-nhom16-2026"
+          "aws:SourceArn": "arn:aws:s3:::img-proc-source-nhom16-2026-v2"
         }
       }
     }

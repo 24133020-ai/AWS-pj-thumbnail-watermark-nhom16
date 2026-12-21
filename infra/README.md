@@ -11,8 +11,8 @@ Trong AWS Console: mở bucket → **Permissions → Cross-origin resource shari
 
 ## Bucket và key theo quy ước nhóm
 
-- Source: `img-proc-source-nhom16-2026`, giữ private, bật Block Public Access; ảnh gốc dùng `uploads/{imageId}.{ext}`.
-- Output: `img-proc-output-nhom16-2026`, giữ private; ba file nằm dưới `processed/{imageId}/`.
+- Source: `img-proc-source-nhom16-2026-v2`, giữ private, bật Block Public Access; ảnh gốc dùng `uploads/{imageId}.{ext}`.
+- Output: `img-proc-output-nhom16-2026-v2`, giữ private; ba file nằm dưới `processed/{imageId}/`.
 - Toàn bộ dịch vụ dùng `us-east-1` theo kế hoạch nhóm.
 - Gallery nhận pre-signed GET URL; không cần public bucket để hiển thị ảnh.
 
